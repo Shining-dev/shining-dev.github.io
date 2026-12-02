@@ -1,0 +1,19 @@
+# Mirrors .gitignore: local-only sources and records, never deployed
+
+# Local-only planning notes and design mocks
+_planning/
+_preview/
+
+# Generator source (python _build/build.py)
+_build/
+
+# Design-tool working files (impeccable, ui-ux-pro-max)
+PRODUCT.md
+DESIGN.md
+.impeccable/
+design-system/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store

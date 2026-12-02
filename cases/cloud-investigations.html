@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud exposure investigations — Devesh Kumar</title>
+<meta name="description" content="A generalized series of AWS exposure investigations: how each class was triaged, corroborated across two sources, taken to its owner and verified.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F1EA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1220">
+<link rel="canonical" href="https://shining-dev.github.io/cases/cloud-investigations.html">
+<meta property="og:url" content="https://shining-dev.github.io/cases/cloud-investigations.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Cloud exposure investigations — Devesh Kumar">
+<meta property="og:description" content="A generalized series of AWS exposure investigations: how each class was triaged, corroborated across two sources, taken to its owner and verified.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../assets/js/theme.js"></script>
+<link rel="stylesheet" href="../assets/css/site.css">
+<link rel="preload" href="../assets/css/site.deferred.css" as="style" data-deferred-css>
+<noscript><link rel="stylesheet" href="../assets/css/site.deferred.css"></noscript>
+<script src="../assets/js/motion.js" defer></script>
+</head>
+<body class="page-read" id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead" data-masthead>
+<div class="container masthead__inner">
+<a class="masthead__name" href="../index.html">Devesh Kumar</a>
+<nav class="masthead__nav" data-spy aria-label="Sections"><ul><li><a href="../index.html#evidence">Work</a></li><li><a href="../index.html#ai">AI</a></li><li><a href="../index.html#cloud" aria-current="true">Cloud</a></li><li><a href="../index.html#capabilities">Skills</a></li><li><a href="../index.html#writing">Writing</a></li></ul><span class="nav-underline" data-spy-indicator aria-hidden="true"></span></nav>
+<div class="masthead__actions">
+<span class="tlp"><span class="tlp__code">TLP:CLEAR</span> <span class="tlp__gloss">public — share freely</span></span>
+<a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a>
+<a class="btn" href="../index.html#contact">Contact</a>
+</div>
+</div>
+<div class="scroll-progress" aria-hidden="true"><span class="scroll-progress__fill"></span></div>
+</header>
+<main id="main">
+<div class="read-progress" aria-hidden="true"><span class="read-progress__fill"></span></div>
+<div class="container">
+<article class="article" aria-labelledby="article-title">
+<header class="article__head">
+<h1 id="article-title">Cloud exposure investigations</h1>
+<p class="article__dek">A generalized series of AWS exposure investigations: how each class was triaged, corroborated across two sources, taken to its owner and verified.</p>
+<dl class="article__meta"><div><dt>Type</dt><dd>Case study</dd></div><div><dt>Published</dt><dd><time datetime="2026">2026</time></dd></div><div><dt>Updated</dt><dd><time datetime="2026-10">2026-10</time></dd></div><div><dt>Handling</dt><dd><span class="tlp">TLP:CLEAR</span> public — share freely</dd></div></dl>
+<button type="button" class="theme-toggle" hidden>Switch theme</button>
+</header>
+<nav class="toc" aria-labelledby="toc-title"><p id="toc-title">On this page</p><ol><li><a href="#quick-facts">Quick facts</a></li><li><a href="#problem">Problem</a></li><li><a href="#constraints">Constraints</a></li><li><a href="#my-role">My role</a></li><li><a href="#approach">Approach</a></li><li><a href="#what-i-did">What I did</a></li><li><a href="#outcome">Outcome</a></li><li><a href="#what-i-d-do-next">What I&#x27;d do next</a></li><li><a href="#learnings">Learnings</a></li></ol></nav>
+<div class="article__body">
+<h2 id="quick-facts">Quick facts</h2>
+<dl class="case__facts">
+<dt>Role</dt>
+<dd>Investigator in a 24/7 enterprise SOC: full investigation, two-source corroboration, the preventive control for the class, and a verified close</dd>
+<dt>Timeframe</dt>
+<dd>Generalized from cases I worked in my SOC role, which began in 2025</dd>
+<dt>Team context</dt>
+<dd>I run the investigation and name the fix; the team that owns the account applies it. I verify the close.</dd>
+<dt>Scope</dt>
+<dd>AWS exposure classes across S3, IAM, the root user, EC2 instance metadata, EKS, virtual machines, public endpoints and DNS</dd>
+</dl>
+
+<h2 id="problem">Problem</h2>
+<p>Cloud risk reaches a SOC as signals: a CSPM finding, or an unusual call in the cloud audit logs. A signal is not a verdict, and the SOC does not own the accounts where it fires. Each one has to be settled three ways. Is it real? Who can fix it? Is it actually fixed?</p>
+<p>This series generalizes the cloud exposure classes I have investigated, so the method can be shown without the cases.</p>
+
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li><strong>Confidentiality.</strong> Classes only. No account or resource identifiers, hostnames, dates, counts or timelines, no security-tool names beyond categories such as CSPM, and no case-by-case walkthroughs.</li>
+<li><strong>Ownership.</strong> The team that owns the account applies the fix. My part is the investigation, the preventive control I name, and the verified close.</li>
+<li><strong>Evidence.</strong> No verdict on a single signal. A second, independent source has to agree.</li>
+<li><strong>Honest mapping.</strong> An ATT&amp;CK technique appears only where the mapping holds up. An exposure with no attacker action behind it gets none.</li>
+</ul>
+
+<h2 id="my-role">My role</h2>
+<ul>
+<li><strong>Investigated</strong> every signal end to end and corroborated it across two sources before calling a verdict.</li>
+<li><strong>Named</strong> the fix and the preventive control for the class, <strong>drove</strong> it with the owning team, and <strong>verified</strong> closure in the CSPM.</li>
+<li>For root-user credential use and cluster-admin grants, <strong>investigated</strong> and <strong>verified</strong> the activity with the owner.</li>
+</ul>
+
+<h2 id="approach">Approach</h2>
+<p>In AWS, my sources were the CSPM and the cloud audit logs. The rule is two independent sources before a verdict, so one tool's alert never decides a case on its own. Every class then followed the same path:</p>
+<ol>
+<li><strong>Triage.</strong> Identify the identity and the resource behind the signal, and the question the class raises.</li>
+<li><strong>Corroborate.</strong> Confirm it in a second, independent source before calling a verdict.</li>
+<li><strong>Escalate.</strong> Take it to the owning team.</li>
+<li><strong>Remediate.</strong> I name the fix and the preventive control; the team that owns the account applies it.</li>
+<li><strong>Verify.</strong> Confirm closure in the CSPM or, for root-user credential use and cluster-admin grants, verify the activity with the owner.</li>
+</ol>
+
+<h2 id="what-i-did">What I did</h2>
+<p>The classes below are generalized and described in AWS terms. Each chip links to its MITRE ATT&amp;CK technique. All are high-confidence mappings except the cluster-admin grant, which is moderate.</p>
+
+<h3>Bulk S3 object download and deletion</h3>
+<p>Unusually large reads or deletions of objects in Amazon S3, which can mean data theft or destruction. <strong>Triage question:</strong> do the volume and the identity behind it match expected work?</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1530/" title="Data from Cloud Storage" aria-label="T1530 Data from Cloud Storage" rel="noopener noreferrer">T1530</a></li>
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1485/" title="Data Destruction" aria-label="T1485 Data Destruction" rel="noopener noreferrer">T1485</a></li>
+</ul>
+
+<h3>Over-privileged inline IAM policy creation</h3>
+<p>A new <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-vs-inline.html" rel="noopener noreferrer">inline policy</a>, embedded in a single IAM user, group or role, that grants more than that identity needs and can open a path to privilege escalation. <strong>Triage question:</strong> who created it, and does the identity need what it grants?</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1098/003/" title="Account Manipulation: Additional Cloud Roles" aria-label="T1098.003 Account Manipulation: Additional Cloud Roles" rel="noopener noreferrer">T1098.003</a></li>
+</ul>
+
+<h3>Root-user credential use</h3>
+<p>Activity by the AWS account root user, the identity with <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html" rel="noopener noreferrer">complete access to all AWS services and resources in the account</a>. AWS recommends against using it for everyday tasks. <strong>Triage question:</strong> was it the owner, doing a task that needs the root user? Closure meant verifying the activity with the owner.</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1078/004/" title="Valid Accounts: Cloud Accounts" aria-label="T1078.004 Valid Accounts: Cloud Accounts" rel="noopener noreferrer">T1078.004</a></li>
+</ul>
+
+<h3>Instance-metadata credential anomalies</h3>
+<p>Unusual access to the EC2 instance metadata service (IMDSv1 or IMDSv2), which can hand cloud credentials to an attacker. <strong>Triage question:</strong> was the access expected for that workload, and were the credentials used anywhere they should not be?</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1552/005/" title="Unsecured Credentials: Cloud Instance Metadata API" aria-label="T1552.005 Unsecured Credentials: Cloud Instance Metadata API" rel="noopener noreferrer">T1552.005</a></li>
+</ul>
+
+<h3>Kubernetes cluster-admin grants on EKS</h3>
+<p>A grant of cluster-admin rights on an Amazon EKS cluster. In Kubernetes RBAC, <code>cluster-admin</code> bound cluster-wide <a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/" rel="noopener noreferrer">gives full control over every resource in the cluster</a>. <strong>Triage question:</strong> who made the grant, and should that identity hold cluster-wide control? Closure meant verifying the grant with the owning team.</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1098/006/" title="Account Manipulation: Additional Container Cluster Roles" aria-label="T1098.006 Account Manipulation: Additional Container Cluster Roles" rel="noopener noreferrer">T1098.006</a></li>
+</ul>
+
+<h3>Cleartext private keys on virtual machines</h3>
+<p>Private keys stored unprotected on a virtual machine (in AWS, an EC2 instance), where anyone with access to the machine could reuse them to authenticate or move laterally. <strong>Triage question:</strong> what can the key open, and who owns it? The owners removed the keys.</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1552/004/" title="Unsecured Credentials: Private Keys" aria-label="T1552.004 Unsecured Credentials: Private Keys" rel="noopener noreferrer">T1552.004</a></li>
+</ul>
+
+<h3>Publicly exposed API and management endpoints</h3>
+<p>Amazon API Gateway or application management endpoints reachable from the internet when they should not be, which can leak configuration or secrets. <strong>Triage question:</strong> should this endpoint be public at all? This is an exposure, not an attacker action, so it carries no ATT&amp;CK technique.</p>
+
+<h3>Dangling DNS and subdomain-takeover risk</h3>
+<p>A DNS record that still points at a deprovisioned AWS resource, which someone else could claim to take over the subdomain. <strong>Triage question:</strong> does the target still exist, and could someone else claim it? The owner corrected it.</p>
+<ul class="chips" aria-label="ATT&amp;CK techniques" role="list">
+<li><a class="chip" href="https://attack.mitre.org/techniques/T1584/001/" title="Compromise Infrastructure: Domains" aria-label="T1584.001 Compromise Infrastructure: Domains" rel="noopener noreferrer">T1584.001</a></li>
+</ul>
+
+<h2 id="outcome">Outcome</h2>
+<p>Every class ended in a verified state. Where a fix was needed, the owning team made it and I confirmed closure in the CSPM. For root-user credential use and cluster-admin grants, I verified the activity with the owner. Counts and timelines stay off this page by design.</p>
+
+<h2 id="what-i-d-do-next">What I'd do next</h2>
+<ul>
+<li><strong>Write the runbooks.</strong> Turn each class into a short triage runbook (the signal, the two sources, the owner question and the closure check) so the next analyst starts where I finished.</li>
+<li><strong>Hand off what can be detected.</strong> Offer the classes that suit detection to the detection engineering team as use cases, the way I hand off hunt findings.</li>
+<li><strong>Pair fixes with prevention.</strong> When I escalate, name the preventive control for the class alongside the fix.</li>
+</ul>
+
+<h2 id="learnings">Learnings</h2>
+<ul>
+<li><strong>Closure is a check, not a reply.</strong> Where there was a fix, I confirmed it in the CSPM myself.</li>
+<li><strong>Exposure is not an attack.</strong> A public endpoint is a risk, not an adversary technique. Forcing an ATT&amp;CK ID onto it would overstate what happened.</li>
+<li><strong>Owners hold the context.</strong> Root-user activity and admin grants can be legitimate, and only the owner can say. My job is to ask with the evidence in hand.</li>
+</ul>
+</div>
+
+<p><a href="../index.html#cloud">Back to Cloud investigations</a></p>
+</article>
+</div>
+</main>
+<footer class="footer">
+<div class="ghost-mark" aria-hidden="true">Devesh Kumar //</div>
+<div class="container">
+<p class="footer__sign">Thanks for reading.</p>
+<div class="footer__actions"><a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a><a class="btn" href="../index.html#contact">Contact</a></div>
+<p class="footer__note">Casework on this site is generalized from my current role to respect my employer&#x27;s confidentiality: no internal system names, identifiers, hostnames, customer data or incident counts appear here. Handling: TLP:CLEAR — public, share freely.</p>
+<p class="footer__note">MITRE ATT&amp;CK® and ATT&amp;CK® are registered trademarks of The MITRE Corporation. OWASP® is a registered trademark of the OWASP Foundation, Inc. Both are cited only to classify techniques and risks; neither organization endorses this site.</p>
+<p class="footer__note">Static HTML and CSS, generated by a small Python script. Fonts are self-hosted (Atkinson Hyperlegible Next and Mono, SIL Open Font License). No trackers, analytics or cookies; any display preference you set stays in your browser. The Content Security Policy ships as a meta tag, and a meta-tag policy cannot set frame-ancestors. GitHub Pages does not let a site set its own response headers, so when this site is served from GitHub Pages, its policy cannot stop other sites from framing it. Updated <time datetime="2026-12">2026-12</time>.</p>
+<p class="footer__note footer__clock" data-clock><span class="footer__place">Bengaluru</span></p>
+<div class="footer__controls">
+<button type="button" class="btn btn--ghost comet-toggle" aria-pressed="false" hidden>Pause animation</button>
+<button type="button" class="btn btn--ghost" data-replay-boot hidden>Replay intro</button>
+</div>
+</div>
+</footer>
+</body>
+</html>

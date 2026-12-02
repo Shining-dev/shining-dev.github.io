@@ -1,0 +1,20 @@
+# Local-only planning notes and design mocks: never publish
+_planning/
+_preview/
+
+# Generator source (python _build/build.py): local only, never publish
+_build/
+
+# Design-tool working files (impeccable, ui-ux-pro-max): local records, never publish
+PRODUCT.md
+DESIGN.md
+.impeccable/
+design-system/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Browser-automation screenshots
+.playwright-mcp/

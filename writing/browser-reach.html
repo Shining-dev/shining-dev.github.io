@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a rogue website can reach through your browser — Devesh Kumar</title>
+<meta name="description" content="The headline holds up, but narrowly: the source shows a rogue site taking over a local AI agent through localhost. That step never leaves the machine, so a SOC would see it in host telemetry, not in proxy or DNS logs.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F1EA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1220">
+<link rel="canonical" href="https://shining-dev.github.io/writing/browser-reach.html">
+<meta property="og:url" content="https://shining-dev.github.io/writing/browser-reach.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="What a rogue website can reach through your browser — Devesh Kumar">
+<meta property="og:description" content="The headline holds up, but narrowly: the source shows a rogue site taking over a local AI agent through localhost. That step never leaves the machine, so a SOC would see it in host telemetry, not in proxy or DNS logs.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../assets/js/theme.js"></script>
+<link rel="stylesheet" href="../assets/css/site.css">
+<link rel="preload" href="../assets/css/site.deferred.css" as="style" data-deferred-css>
+<noscript><link rel="stylesheet" href="../assets/css/site.deferred.css"></noscript>
+<script src="../assets/js/motion.js" defer></script>
+</head>
+<body class="page-read" id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead" data-masthead>
+<div class="container masthead__inner">
+<a class="masthead__name" href="../index.html">Devesh Kumar</a>
+<nav class="masthead__nav" data-spy aria-label="Sections"><ul><li><a href="../index.html#evidence">Work</a></li><li><a href="../index.html#ai">AI</a></li><li><a href="../index.html#cloud">Cloud</a></li><li><a href="../index.html#capabilities">Skills</a></li><li><a href="../index.html#writing" aria-current="true">Writing</a></li></ul><span class="nav-underline" data-spy-indicator aria-hidden="true"></span></nav>
+<div class="masthead__actions">
+<span class="tlp"><span class="tlp__code">TLP:CLEAR</span> <span class="tlp__gloss">public — share freely</span></span>
+<a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a>
+<a class="btn" href="../index.html#contact">Contact</a>
+</div>
+</div>
+<div class="scroll-progress" aria-hidden="true"><span class="scroll-progress__fill"></span></div>
+</header>
+<main id="main">
+<div class="read-progress" aria-hidden="true"><span class="read-progress__fill"></span></div>
+<div class="container">
+<article class="article" aria-labelledby="article-title">
+<header class="article__head">
+<h1 id="article-title">What a rogue website can reach through your browser</h1>
+<p class="article__dek">The headline holds up, but narrowly: the source shows a rogue site taking over a local AI agent through localhost. That step never leaves the machine, so a SOC would see it in host telemetry, not in proxy or DNS logs.</p>
+<dl class="article__meta"><div><dt>Type</dt><dd>Analysis</dd></div><div><dt>Published</dt><dd><time datetime="2026">2026</time></dd></div><div><dt>Updated</dt><dd><time datetime="2026-10">2026-10</time></dd></div><div><dt>Handling</dt><dd><span class="tlp">TLP:CLEAR</span> public — share freely</dd></div></dl>
+<button type="button" class="theme-toggle" hidden>Switch theme</button>
+</header>
+<nav class="toc" aria-labelledby="toc-title"><p id="toc-title">On this page</p><ol><li><a href="#summary">Summary</a></li><li><a href="#the-browser-attack-path">The browser attack path</a></li><li><a href="#extensions-and-sessions">Extensions and sessions</a></li><li><a href="#observable-telemetry">Observable telemetry</a></li><li><a href="#practical-controls">Practical controls</a></li><li><a href="#sources">Sources</a></li></ol></nav>
+<div class="article__body">
+<aside class="note">
+<p><strong>Analysis.</strong> I traced a LinkedIn post back to its source write-up. I separated what the article proves from what the post added, and listed the host telemetry a SOC would use to see it.</p>
+</aside>
+
+<h2 id="summary">Summary</h2>
+<p>A LinkedIn post I read made a simple claim: you might not need to download malware to get hacked. It linked to a write-up by Rohit Tamma called “How a Rogue Website Could Take Over Any OpenClaw Device &amp; Key Insights!” Before repeating any of it, I read the source. The post summarized that third-party write-up, and some of its wording went further than the article does.</p>
+<p>The part that holds up is the headline idea: sometimes visiting a page is enough, with no download and no install. The article backs that up with one specific case. The post also mentioned browser extensions, crypto wallets, session theft, API hooking, and browser fingerprinting. I could not find those in the source, so I keep them out of what I attribute to it. I say plainly where the verified claim ends and general background begins.</p>
+
+<h2 id="the-browser-attack-path">The browser attack path</h2>
+<p>The source describes a single chain. A locally running AI agent, which the author calls OpenClaw, exposes a password-protected gateway bound to <code>127.0.0.1</code>, the loopback address that only the local machine can reach. Browsers allow a page to open a cross-origin WebSocket connection to that address. So a rogue website you visit can run JavaScript that quietly opens a connection to the agent on your own machine.</p>
+<p>Two assumptions turned that into a takeover. The agent trusted any request coming from localhost, on the premise that a request from the same device must come from the device owner. And the rate limits skipped attempts coming from localhost, which let the page guess the gateway password very quickly. After guessing the password, the page registered itself as a trusted device with no user confirmation. From there it could control the agent and read its configuration and logs. The author’s framing is worth keeping: the failure came from a chain of assumptions, not one bug.</p>
+
+<h2 id="extensions-and-sessions">Extensions and sessions</h2>
+<p>The post raised browser extensions and session data, but the verified write-up does not cover either. I treat them as separate background, not claims from the source. Two points are still worth stating plainly for anyone triaging this kind of risk.</p>
+<ul>
+<li>A browser extension can read and change the pages you visit, which is why MITRE tracks malicious browser extensions as its own technique (<a href="https://attack.mitre.org/techniques/T1176/001/" rel="noopener noreferrer">T1176.001</a>). An extension that is not on an approved list is worth inventorying and reviewing on its own.</li>
+<li>A session matters because anyone holding a valid session can act as you without your password.</li>
+</ul>
+
+<h2 id="observable-telemetry">Observable telemetry</h2>
+<p>The uncomfortable detail in this case is that the connection never left the machine. A WebSocket to <code>127.0.0.1</code> does not cross the network, so proxy and DNS logs would not show the loopback step. That is the reason host telemetry carries the weight here. These are the sources an enterprise SOC can draw on.</p>
+<ul>
+<li>Proxy and DNS logs show the outbound request that loaded the rogue page in the first place, even though the loopback step stays local.</li>
+<li>EDR browser-process lineage shows what the browser process did on the host, including any child process it started, and, where the EDR records loopback connections, a connection from the browser to a local service.</li>
+<li>Extension inventory from the EDR or browser management shows which extensions are installed across endpoints, so unapproved ones stand out.</li>
+<li>The agent’s own gateway logs, where it keeps them, would show the new trusted device, because the registration happens inside the agent’s gateway. Identity-provider signals help only where the agent’s access runs through enterprise single sign-on (SSO).</li>
+</ul>
+
+<h2 id="practical-controls">Practical controls</h2>
+<p>The article’s own recommendations are specific to locally exposed AI agents, and I would start there before anything generic.</p>
+<ul>
+<li>Update the agent to its latest patched version.</li>
+<li>Inventory the AI agents running across endpoints, since you cannot protect a local service you do not know is there.</li>
+<li>Evaluate the local gateway services those agents expose, including whether they bind to <code>127.0.0.1</code> and what they trust.</li>
+<li>Enforce strict origin validation and authentication on those gateways.</li>
+</ul>
+<p>Two more controls follow from the failure chain the article describes.</p>
+<ul>
+<li>Apply rate limits to localhost instead of exempting it.</li>
+<li>Require user confirmation before any new device is registered as trusted.</li>
+</ul>
+<p>On the browser side, keep an approved-extension list and review what is installed.</p>
+
+<aside class="note">
+<p>I almost reshared a post that said you can get hacked just by visiting a page. Reading the primary source changed what I was willing to claim.</p>
+</aside>
+
+<h2 id="sources">Sources</h2>
+<p>The LinkedIn post summarized a third-party write-up. I verified the link and the article it resolves to, and I attribute claims only to that source. I did not verify the post’s broader claims about extensions, wallets, or session theft against the article, so I do not present them as the article’s findings.</p>
+<ul class="sources">
+<li>Rohit Tamma, <a href="https://rohittamma.substack.com/p/how-a-rogue-website-could-take-over" rel="noopener noreferrer">“How a Rogue Website Could Take Over Any OpenClaw Device &amp; Key Insights!”</a>, Substack, 10 March 2026. The source for every claim I attribute to the article.</li>
+<li>The LinkedIn short link in the post, <a href="https://lnkd.in/duyNknwP" rel="noopener noreferrer">lnkd.in/duyNknwP</a>, which redirects to the Substack article above.</li>
+<li>MITRE ATT&amp;CK, <a href="https://attack.mitre.org/techniques/T1176/001/" rel="noopener noreferrer">T1176.001 Software Extensions: Browser Extensions</a>. Background for the extensions point only; it is not part of the article’s chain.</li>
+</ul>
+</div>
+
+<p><a href="../index.html#writing">Back to Writing</a></p>
+</article>
+</div>
+</main>
+<footer class="footer">
+<div class="ghost-mark" aria-hidden="true">Devesh Kumar //</div>
+<div class="container">
+<p class="footer__sign">Thanks for reading.</p>
+<div class="footer__actions"><a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a><a class="btn" href="../index.html#contact">Contact</a></div>
+<p class="footer__note">Casework on this site is generalized from my current role to respect my employer&#x27;s confidentiality: no internal system names, identifiers, hostnames, customer data or incident counts appear here. Handling: TLP:CLEAR — public, share freely.</p>
+<p class="footer__note">MITRE ATT&amp;CK® and ATT&amp;CK® are registered trademarks of The MITRE Corporation. OWASP® is a registered trademark of the OWASP Foundation, Inc. Both are cited only to classify techniques and risks; neither organization endorses this site.</p>
+<p class="footer__note">Static HTML and CSS, generated by a small Python script. Fonts are self-hosted (Atkinson Hyperlegible Next and Mono, SIL Open Font License). No trackers, analytics or cookies; any display preference you set stays in your browser. The Content Security Policy ships as a meta tag, and a meta-tag policy cannot set frame-ancestors. GitHub Pages does not let a site set its own response headers, so when this site is served from GitHub Pages, its policy cannot stop other sites from framing it. Updated <time datetime="2026-12">2026-12</time>.</p>
+<p class="footer__note footer__clock" data-clock><span class="footer__place">Bengaluru</span></p>
+<div class="footer__controls">
+<button type="button" class="btn btn--ghost comet-toggle" aria-pressed="false" hidden>Pause animation</button>
+<button type="button" class="btn btn--ghost" data-replay-boot hidden>Replay intro</button>
+</div>
+</div>
+</footer>
+</body>
+</html>

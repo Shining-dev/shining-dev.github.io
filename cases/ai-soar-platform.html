@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-driven SOAR platform with a human approval gate — Devesh Kumar</title>
+<meta name="description" content="What I build on a SOC&#x27;s AI-driven SOAR platform — the features, response automation and guardrails behind the flow — and how I verify every AI draft against SIEM evidence before an approved playbook runs.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F1EA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1220">
+<link rel="canonical" href="https://shining-dev.github.io/cases/ai-soar-platform.html">
+<meta property="og:url" content="https://shining-dev.github.io/cases/ai-soar-platform.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI-driven SOAR platform with a human approval gate — Devesh Kumar">
+<meta property="og:description" content="What I build on a SOC&#x27;s AI-driven SOAR platform — the features, response automation and guardrails behind the flow — and how I verify every AI draft against SIEM evidence before an approved playbook runs.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../assets/js/theme.js"></script>
+<link rel="stylesheet" href="../assets/css/site.css">
+<link rel="preload" href="../assets/css/site.deferred.css" as="style" data-deferred-css>
+<noscript><link rel="stylesheet" href="../assets/css/site.deferred.css"></noscript>
+<script src="../assets/js/motion.js" defer></script>
+</head>
+<body class="page-read" id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead" data-masthead>
+<div class="container masthead__inner">
+<a class="masthead__name" href="../index.html">Devesh Kumar</a>
+<nav class="masthead__nav" data-spy aria-label="Sections"><ul><li><a href="../index.html#evidence">Work</a></li><li><a href="../index.html#ai" aria-current="true">AI</a></li><li><a href="../index.html#cloud">Cloud</a></li><li><a href="../index.html#capabilities">Skills</a></li><li><a href="../index.html#writing">Writing</a></li></ul><span class="nav-underline" data-spy-indicator aria-hidden="true"></span></nav>
+<div class="masthead__actions">
+<span class="tlp"><span class="tlp__code">TLP:CLEAR</span> <span class="tlp__gloss">public — share freely</span></span>
+<a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a>
+<a class="btn" href="../index.html#contact">Contact</a>
+</div>
+</div>
+<div class="scroll-progress" aria-hidden="true"><span class="scroll-progress__fill"></span></div>
+</header>
+<main id="main">
+<div class="read-progress" aria-hidden="true"><span class="read-progress__fill"></span></div>
+<div class="container">
+<article class="article" aria-labelledby="article-title">
+<header class="article__head">
+<h1 id="article-title">AI-driven SOAR platform with a human approval gate</h1>
+<p class="article__dek">What I build on a SOC&#x27;s AI-driven SOAR platform — the features, response automation and guardrails behind the flow — and how I verify every AI draft against SIEM evidence before an approved playbook runs.</p>
+<dl class="article__meta"><div><dt>Type</dt><dd>Case study</dd></div><div><dt>Published</dt><dd><time datetime="2026">2026</time></dd></div><div><dt>Updated</dt><dd><time datetime="2026-10">2026-10</time></dd></div><div><dt>Handling</dt><dd><span class="tlp">TLP:CLEAR</span> public — share freely</dd></div></dl>
+<button type="button" class="theme-toggle" hidden>Switch theme</button>
+</header>
+<nav class="toc" aria-labelledby="toc-title"><p id="toc-title">On this page</p><ol><li><a href="#quick-facts">Quick facts</a></li><li><a href="#problem">Problem</a></li><li><a href="#constraints">Constraints</a></li><li><a href="#my-role">My role</a></li><li><a href="#approach">Approach</a></li><li><a href="#what-i-did">What I did</a></li><li><a href="#outcome">Outcome</a></li><li><a href="#what-i-d-do-next">What I&#x27;d do next</a></li><li><a href="#learnings">Learnings</a></li></ol></nav>
+<div class="article__body">
+<h2 id="quick-facts">Quick facts</h2>
+<dl class="case__facts">
+<dt>Role</dt>
+<dd>Full-stack developer on the platform: features, API contracts, operations logic, response automation, guardrails, and reliability work</dd>
+<dt>Timeframe</dt>
+<dd>Ongoing, as part of my SOC role</dd>
+<dt>Team context</dt>
+<dd>The platform belongs to a 24/7 enterprise SOC and is built for its analysts. I am a developer on it, not its owner.</dd>
+<dt>Scope</dt>
+<dd>Frontend, backend, API contracts, operations logic and response automation, plus guardrails against hallucinated agent findings and the reliability work that keeps it dependable in a 24/7 SOC</dd>
+</dl>
+
+<h2 id="problem">Problem</h2>
+<p>In a 24/7 SOC, first-pass triage means pulling context from several tools and writing down what it means. An AI agent can draft that work quickly. It can also be wrong in a way that is hard to spot, because a fabricated finding reads just like a real one.</p>
+<p>On a SOAR platform, a wrong finding costs more than a bad note, because findings can lead to response actions. The problem is getting the speed of AI-drafted triage without letting an unchecked claim from the agent set anything in motion.</p>
+
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li><strong>Confidentiality.</strong> The platform is internal to my employer. I describe the pattern and my part in it, not the implementation, so this page has no internal names, architecture, configuration, hardening detail, screenshots or metrics. The flow figure is illustrative.</li>
+<li><strong>The agent can be wrong.</strong> It can produce confident output that the data does not support, so nothing it says counts as a verdict.</li>
+<li><strong>Actions have consequences.</strong> A response playbook changes something real, so a person approves it first.</li>
+<li><strong>Evidence first.</strong> A finding is only as good as the telemetry an analyst can check it against.</li>
+</ul>
+
+<h2 id="my-role">My role</h2>
+<ul>
+<li><strong>Develop</strong> across the frontend, the backend, the API contracts between the platform's parts, and the operations logic.</li>
+<li><strong>Built</strong> response automation and operations logic so an approved playbook carries out the action without hand-work.</li>
+<li><strong>Designed</strong> guardrails against hallucinated agent findings, built on check-then-build prompting.</li>
+<li><strong>Refuted</strong> fabricated agent output with SIEM evidence.</li>
+<li><strong>Carry</strong> security-hardening and reliability work on the platform so it holds up in a 24/7 SOC. The detail is confidential, so it stays off this page.</li>
+</ul>
+
+<h2 id="approach">Approach</h2>
+<p>The platform is evidence-first: the agent assists, and response actions stay human-approved. Three layers stand between a hallucinated finding and an action. The first two are my guardrail work. The third is the platform's approval gate.</p>
+<ol>
+<li><strong>Check, then build.</strong> The agent is prompted to check the evidence first and to build a finding only from what it found.</li>
+<li><strong>Refute against telemetry.</strong> When the agent's output and the SIEM disagree, the SIEM wins.</li>
+<li><strong>Approve before acting.</strong> An analyst approves or rejects the draft. Only an approved playbook runs.</li>
+</ol>
+<figure class="illustrative">
+<ol class="gate" role="list">
+<li class="gate__step"><strong>Alert in.</strong> An alert arrives from a connected security tool.</li>
+<li class="gate__step"><strong>Agent drafts.</strong> The agent checks the evidence, then drafts a triage summary and suggested next steps.</li>
+<li class="gate__step gate__step--approve"><strong>Analyst approves.</strong> An analyst reviews the draft against the evidence and approves or rejects it.</li>
+<li class="gate__step"><strong>Playbook runs.</strong> Only an approved response playbook runs. A rejected draft runs nothing.</li>
+</ol>
+<figcaption class="gate__caption">Illustrative. A generalized flow, not the platform's architecture or a screenshot of it.</figcaption>
+</figure>
+
+<h2 id="what-i-did">What I did</h2>
+<h3>Development across the stack</h3>
+<p>My work spans the frontend, the backend, the API contracts the parts use to talk to each other, and the operations logic. I don't list modules, components or the technology stack here. The platform's design belongs to the SOC and is not mine to publish.</p>
+<h3>Guardrails against hallucinated findings</h3>
+<p>The guardrail starts in the prompt. Check-then-build prompting asks the agent to check the evidence before it builds a finding on it, so that a draft rests on data an analyst can look up rather than on what sounds plausible.</p>
+<p>The second half is not taking the agent's word for it. When the agent's output did not hold up, I refuted it with SIEM evidence, the same telemetry an analyst would check. That is the habit the guardrails are meant to make routine: every claim in a draft should be one an analyst can confirm or knock down in the SIEM.</p>
+<p>The approval gate is the backstop. However good the prompt, a person still decides before anything runs.</p>
+<h3>Response automation and reliability</h3>
+<p>Approval is a decision, not the work. Behind the gate, the response automation and operations logic I build carry out an approved playbook so an analyst does not stitch the steps together by hand. Because the platform runs in a 24/7 SOC, I also carry the hardening and reliability work that keeps it dependable. I keep the specifics off this page; the point is that the building, not only the triage, is mine.</p>
+
+<h2 id="outcome">Outcome</h2>
+<p>I have no measured results to report, and I won't estimate any. What I can say is qualitative:</p>
+<ul>
+<li>By design, the agent's drafts are claims to check, not verdicts.</li>
+<li>Fabricated agent output has been refuted with SIEM evidence.</li>
+<li>By design, a response playbook runs only after an analyst approves it.</li>
+</ul>
+
+<h2 id="what-i-d-do-next">What I'd do next</h2>
+<ul>
+<li><strong>Measure the guardrails.</strong> Record how often a draft is rejected at the approval step, and why, so tuning rests on decisions rather than impressions.</li>
+<li><strong>Generalize the pattern.</strong> Write check-then-build and refute-against-telemetry up as a short checklist I can apply to any agent workflow.</li>
+<li><strong>Publish a sanitized example.</strong> If it can be cleared, walk through one refuted finding end to end, rebuilt with synthetic data.</li>
+</ul>
+
+<h2 id="learnings">Learnings</h2>
+<ul>
+<li><strong>Fluent is not true.</strong> A fabricated finding can read as well as a real one. Only the telemetry tells them apart.</li>
+<li><strong>Put the gate before the action.</strong> Review after the fact is an audit, not a control. Approval belongs before a playbook runs.</li>
+<li><strong>The prompt is part of the control.</strong> Asking the agent to check before it builds is a security decision, not a matter of style.</li>
+</ul>
+</div>
+
+<p><a href="../index.html#ai">Back to AI-assisted triage and LLM/agent security</a></p>
+</article>
+</div>
+</main>
+<footer class="footer">
+<div class="ghost-mark" aria-hidden="true">Devesh Kumar //</div>
+<div class="container">
+<p class="footer__sign">Thanks for reading.</p>
+<div class="footer__actions"><a class="btn btn--accent" href="../assets/Devesh-Kumar-Resume.pdf" type="application/pdf">Résumé (PDF)</a><a class="btn" href="../index.html#contact">Contact</a></div>
+<p class="footer__note">Casework on this site is generalized from my current role to respect my employer&#x27;s confidentiality: no internal system names, identifiers, hostnames, customer data or incident counts appear here. Handling: TLP:CLEAR — public, share freely.</p>
+<p class="footer__note">MITRE ATT&amp;CK® and ATT&amp;CK® are registered trademarks of The MITRE Corporation. OWASP® is a registered trademark of the OWASP Foundation, Inc. Both are cited only to classify techniques and risks; neither organization endorses this site.</p>
+<p class="footer__note">Static HTML and CSS, generated by a small Python script. Fonts are self-hosted (Atkinson Hyperlegible Next and Mono, SIL Open Font License). No trackers, analytics or cookies; any display preference you set stays in your browser. The Content Security Policy ships as a meta tag, and a meta-tag policy cannot set frame-ancestors. GitHub Pages does not let a site set its own response headers, so when this site is served from GitHub Pages, its policy cannot stop other sites from framing it. Updated <time datetime="2026-12">2026-12</time>.</p>
+<p class="footer__note footer__clock" data-clock><span class="footer__place">Bengaluru</span></p>
+<div class="footer__controls">
+<button type="button" class="btn btn--ghost comet-toggle" aria-pressed="false" hidden>Pause animation</button>
+<button type="button" class="btn btn--ghost" data-replay-boot hidden>Replay intro</button>
+</div>
+</div>
+</footer>
+</body>
+</html>
